@@ -2,64 +2,37 @@ package com.example.analytics_api;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Service;
+
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class MetricsService {
-
-    private final Counter totalQueries;
-    private final Counter cacheHits;
-    private final Counter cacheMisses;
-    private final Counter blockedQueries;
+    private final Timer hits;
+    private final Timer misses;
+    private final Counter blocked;
 
     public MetricsService(MeterRegistry registry) {
-
-        totalQueries = Counter.builder("total_queries")
-                .description("Total Queries")
-                .register(registry);
-
-        cacheHits = Counter.builder("cache_hits")
-                .description("Cache Hits")
-                .register(registry);
-
-        cacheMisses = Counter.builder("cache_misses")
-                .description("Cache Misses")
-                .register(registry);
-
-        blockedQueries = Counter.builder("blocked_queries")
-                .description("Blocked Queries")
-                .register(registry);
+        hits = registry.timer("analytics.report.duration", "cache", "hit");
+        misses = registry.timer("analytics.report.duration", "cache", "miss");
+        blocked = registry.counter("analytics.report.blocked");
     }
 
-    public void incrementTotalQueries() {
-        totalQueries.increment();
+    public void record(boolean hit, long nanos) {
+        (hit ? hits : misses).record(nanos, TimeUnit.NANOSECONDS);
     }
 
-    public void incrementCacheHits() {
-        cacheHits.increment();
+    public void reject() {
+        blocked.increment();
     }
 
-    public void incrementCacheMisses() {
-        cacheMisses.increment();
-    }
-
-    public void incrementBlockedQueries() {
-        blockedQueries.increment();
-    }
-
-    public double getTotalQueries() {
-        return totalQueries.count();
-    }
-
-    public double getCacheHits() {
-        return cacheHits.count();
-    }
-
-    public double getCacheMisses() {
-        return cacheMisses.count();
-    }
-
-    public double getBlockedQueries() {
-        return blockedQueries.count();
+    public Map<String, Object> snapshot() {
+        long cacheHits = hits.count();
+        long cacheMisses = misses.count();
+        long rejected = (long) blocked.count();
+        return Map.of("totalQueries", cacheHits + cacheMisses + rejected, "cacheHits", cacheHits,
+                "cacheMisses", cacheMisses, "blockedQueries", rejected);
     }
 }

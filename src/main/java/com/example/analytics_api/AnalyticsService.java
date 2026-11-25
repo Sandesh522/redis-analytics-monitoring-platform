@@ -1,100 +1,61 @@
 package com.example.analytics_api;
 
-import org.springframework.cache.annotation.Cacheable;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.sql.*;
-import java.util.ArrayList;
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 
 @Service
 public class AnalyticsService {
+    private static final Duration TTL = Duration.ofMinutes(5);
+    private static final TypeReference<List<Map<String, Object>>> ROWS = new TypeReference<>() {};
+    private final JdbcTemplate database;
+    private final StringRedisTemplate redis;
+    private final MetricsService metrics;
+    private final ObjectMapper json;
 
-    @Cacheable("stateDistribution")
-    public List<Map<String, Object>> getStateDistribution() {
+    public AnalyticsService(JdbcTemplate database, StringRedisTemplate redis, MetricsService metrics, ObjectMapper json) {
+        this.database = database;
+        this.redis = redis;
+        this.metrics = metrics;
+        this.json = json;
+    }
 
-        System.out.println("RUNNING ANALYTICS QUERY...");
+    public record Result(String report, String label, String sql, String cache, double elapsedMs,
+                         List<Map<String, Object>> rows) {}
 
-        List<Map<String, Object>> result = new ArrayList<>();
-
+    public Result run(Report report) {
+        long start = System.nanoTime();
+        String key = cacheKey(report);
+        String cached = redis.opsForValue().get(key);
+        List<Map<String, Object>> rows;
         try {
-
-            Connection conn = DriverManager.getConnection(
-                    "jdbc:postgresql://localhost:5432/analyzer_db",
-                    "postgres",
-                    "@Postgresql123");
-
-            Statement stmt = conn.createStatement();
-
-            ResultSet rs = stmt.executeQuery(
-                    "SELECT customer_state, COUNT(*) AS total " +
-                            "FROM customers " +
-                            "GROUP BY customer_state " +
-                            "ORDER BY total DESC");
-
-            while (rs.next()) {
-
-                Map<String, Object> row = new HashMap<>();
-
-                row.put("state", rs.getString("customer_state"));
-                row.put("count", rs.getInt("total"));
-
-                result.add(row);
+            if (cached == null) {
+                rows = database.queryForList(report.sql);
+                redis.opsForValue().set(key, json.writeValueAsString(rows), TTL);
+            } else {
+                rows = json.readValue(cached, ROWS);
             }
-
-            conn.close();
-
-        } catch (Exception e) {
-
-            throw new RuntimeException(e);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Could not encode or decode cached report", e);
         }
-
-        return result;
-    }
-    @Cacheable("topStates")
-public List<Map<String, Object>> getTopStates() {
-
-    System.out.println("RUNNING TOP STATES QUERY...");
-
-    List<Map<String, Object>> result = new ArrayList<>();
-
-    try {
-
-        Connection conn = DriverManager.getConnection(
-                "jdbc:postgresql://localhost:5432/analyzer_db",
-                "postgres",
-                "@Postgresql123"
-        );
-
-        Statement stmt = conn.createStatement();
-
-        ResultSet rs = stmt.executeQuery(
-                "SELECT customer_state, COUNT(*) AS total " +
-                "FROM customers " +
-                "GROUP BY customer_state " +
-                "ORDER BY total DESC " +
-                "LIMIT 5"
-        );
-
-        while (rs.next()) {
-
-            Map<String, Object> row = new HashMap<>();
-
-            row.put("state", rs.getString("customer_state"));
-            row.put("count", rs.getInt("total"));
-
-            result.add(row);
-        }
-
-        conn.close();
-
-    } catch (Exception e) {
-
-        throw new RuntimeException(e);
+        long elapsed = System.nanoTime() - start;
+        metrics.record(cached != null, elapsed);
+        return new Result(report.id, report.label, report.sql, cached == null ? "MISS" : "HIT", elapsed / 1_000_000.0, rows);
     }
 
-    return result;
-}
+    public void clear() {
+        redis.delete(Arrays.stream(Report.values()).map(this::cacheKey).toList());
+    }
+
+    private String cacheKey(Report report) {
+        return "redis-analytics:reports:v1:" + report.id;
+    }
 }

@@ -65,10 +65,6 @@ application-dev.properties
 
 dump.rdb
 
-# Generated reports
-
-*.html
-
 # Temporary files
 
 *.tmp

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Explore real PostgreSQL report queries, Redis cache hits and service times."
+    />
+    <title>Cache Observatory · Redis Analytics</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23153431'/%3E%3Cpath d='m6 16 14-7 14 7-14 7zm0 6 14 7 14-7M6 27l14 7 14-7' fill='none' stroke='%2393eed0' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="dashboard.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell nav">
+        <a class="brand" href="./" aria-label="Redis Analytics home"
+          ><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span
+          >Redis Analytics</a
+        >
+        <a
+          class="source"
+          href="https://github.com/Sandesh522/redis-analytics-monitoring-platform"
+          >Source code</a
+        >
+      </div>
+    </header>
+    <main class="shell">
+      <section class="hero">
+        <div>
+          <h1>Cache observatory<span>.</span></h1>
+          <p>
+            Follow a report from PostgreSQL to Redis. Run it again to see what
+            the cache saves.
+          </p>
+        </div>
+        <div class="hero-action">
+          <button class="primary" id="workload" disabled>
+            <span aria-hidden="true">▶</span> Run sample workload</button
+          ><small>12 requests across 3 reports</small>
+        </div>
+      </section>
+      <div id="status" role="status">Connecting to the analytics API…</div>
+      <section class="metrics" aria-label="Metrics for requests in this tab">
+        <div>
+          <h2>Cache hit rate</h2>
+          <strong id="ratio">—</strong
+          ><small id="mix">No lookups in this tab</small>
+        </div>
+        <div>
+          <h2>Mean service time</h2>
+          <strong id="latency">—</strong
+          ><small>Measured inside Spring Boot</small>
+        </div>
+        <div>
+          <h2>Completed lookups</h2>
+          <strong id="total">0</strong><small>Since this page was opened</small>
+        </div>
+      </section>
+      <div class="workspace">
+        <section class="trace panel">
+          <div class="heading">
+            <h2>Request trace</h2>
+            <span class="meta">Last 24 lookups</span>
+          </div>
+          <p>Each bar is one request. Select a bar to inspect its result.</p>
+          <div class="chartwrap">
+            <div id="axis" class="axis" aria-hidden="true"></div>
+            <div
+              id="chart"
+              class="chart"
+              role="group"
+              aria-label="Request latency in milliseconds"
+            ></div>
+            <div id="empty" class="empty">
+              Run a workload to see the first trace.
+            </div>
+          </div>
+          <div class="legend">
+            <span><i class="dot miss"></i>Cache miss · PostgreSQL</span>
+            <span><i class="dot hit"></i>Cache hit · Redis</span>
+          </div>
+          <div class="path">
+            <h3>Query path</h3>
+            <div class="pathnodes">
+              <span>Spring Boot</span><b aria-hidden="true">→</b
+              ><span>Redis lookup</span><b aria-hidden="true">→</b
+              ><span>PostgreSQL on miss</span>
+            </div>
+            <p>
+              Redis keeps each report for five minutes. A hit returns the stored
+              rows and skips the database query.
+            </p>
+          </div>
+        </section>
+        <section class="inspector panel">
+          <h2>Query inspector</h2>
+          <form id="form">
+            <label for="report">Report</label>
+            <div class="controls">
+              <select id="report" disabled></select
+              ><button id="run" disabled>Run query</button>
+            </div>
+          </form>
+          <div class="sql">
+            <div>SQL</div>
+            <pre id="sql">Loading report catalog…</pre>
+          </div>
+          <div class="result-head">
+            <h3>Result</h3>
+            <span id="result-meta" class="meta"></span>
+          </div>
+          <div id="result"><p>Choose a report and run a query.</p></div>
+        </section>
+      </div>
+      <section class="session">
+        <div>
+          <h2>Cache controls</h2>
+          <p id="clear-info">
+            Clear the three report keys before comparing cold and warm reads.
+          </p>
+        </div>
+        <button id="clear" disabled>Clear report cache</button>
+      </section>
+    </main>
+    <footer>
+      <div class="shell">
+        <span>Redis Analytics Monitoring Platform</span
+        ><a href="actuator/prometheus">Prometheus metrics</a>
+      </div>
+    </footer>
+  </body>
+</html>
