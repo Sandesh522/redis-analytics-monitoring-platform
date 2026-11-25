@@ -6,7 +6,16 @@ A Spring Boot application that makes query caching visible. Run a customer repor
 
 ## Run locally
 
-Install Docker with Docker Compose and Python 3. From the repository root, run the following commands. The setup script generates two independent database passwords in a git-ignored `.env` file. On Windows, `py` can be used in place of `python3`.
+Install Git, Python 3, and Docker with Docker Compose. If you use Docker Desktop, start it and wait for the engine to be ready.
+
+Open PowerShell or a terminal and download the project.
+
+```sh
+git clone https://github.com/Sandesh522/redis-analytics-monitoring-platform.git
+cd redis-analytics-monitoring-platform
+```
+
+Generate the local database passwords and start the app. On Windows, use `py demo/setup.py` in place of `python3 demo/setup.py`. The script saves the passwords in a git-ignored `.env` file.
 
 ```sh
 python3 demo/setup.py
